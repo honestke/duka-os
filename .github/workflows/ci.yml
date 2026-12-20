@@ -16,7 +16,7 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm, cache-dependency-path: package-lock.json }
       - run: npm ci
@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: apps/api } }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm, cache-dependency-path: apps/api/package-lock.json }
       - run: npm ci
@@ -51,7 +51,7 @@ jobs:
     env:
       TEST_DATABASE_URL: postgres://ci:ci@localhost:5432/duka_test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm, cache-dependency-path: apps/api/package-lock.json }
       - run: npm ci
@@ -61,7 +61,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: apps/web } }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm, cache-dependency-path: apps/web/package-lock.json }
       - run: npm ci
@@ -78,7 +78,7 @@ jobs:
       POSTGRES_PASSWORD: ci-owner
       DUKA_API_PASSWORD: ci-api
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: docker build -t duka-api ./apps/api
       - run: docker build -t duka-web ./apps/web
       - name: Start the full stack and sign up a shop through it
