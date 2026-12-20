@@ -1,0 +1,21 @@
+{
+  "name": "duka-os",
+  "private": true,
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11"
+  },
+  "description": "Point of sale, stock control and M-Pesa payments for Kenyan shops",
+  "scripts": {
+    "lint": "biome check",
+    "lint:fix": "biome check --write",
+    "install:all": "npm ci && npm ci --prefix apps/api && npm ci --prefix apps/web",
+    "test": "npm test --prefix apps/api",
+    "build": "npm run build --prefix apps/api && npm run build --prefix apps/web",
+    "dev:api": "npm run dev --prefix apps/api",
+    "dev:web": "npm run dev --prefix apps/web"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "UNLICENSED"
+}
