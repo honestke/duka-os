@@ -73,20 +73,23 @@ jobs:
   docker:
     runs-on: ubuntu-latest
     needs: [api, web]
+    env:
+      JWT_SECRET: ci-only-secret-that-is-at-least-32-characters
+      POSTGRES_PASSWORD: ci-owner
+      DUKA_API_PASSWORD: ci-api
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t duka-api ./apps/api
       - run: docker build -t duka-web ./apps/web
-      - name: Start the full stack and check it answers
-        env:
-          JWT_SECRET: ci-only-secret-that-is-at-least-32-characters
-          POSTGRES_PASSWORD: ci-owner
-          DUKA_API_PASSWORD: ci-api
+      - name: Start the full stack and sign up a shop through it
         run: |
-          docker compose up -d --wait api
+          docker compose up -d --wait api web
           curl -fsS http://localhost:4000/health
-          curl -fsS -X POST http://localhost:4000/v1/auth/register \
+          status=$(curl -sS -o body.json -w '%{http_code}' -X POST http://localhost:4000/v1/auth/register \
             -H 'content-type: application/json' \
-            -d '{"businessName":"CI Shop","name":"CI","email":"ci@example.com","password":"ci-password-123"}' > /dev/null
+            -d '{"businessName":"CI Shop","name":"CI","email":"ci@example.com","password":"ci-password-123"}')
+          echo "register: HTTP $status"
+          if [ "$status" != "201" ]; then cat body.json; exit 1; fi
+          curl -fsS -o /dev/null http://localhost:3000/login
       - if: always()
-        run: docker compose logs --no-color && docker compose down -v
+        run: docker compose logs --no-color; docker compose down -v
