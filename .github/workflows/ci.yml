@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: package-lock.json }
+      - run: npm ci
+      - run: npx biome ci
+
+  api:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/api } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: apps/api/package-lock.json }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Tests (in-memory Postgres) with coverage
+        run: npx vitest run --coverage
+      - name: Dependency audit
+        run: npm audit --omit=dev --audit-level=high
+
+  api-postgres:
+    # The same tests against a real Postgres 17 server, as the API runs in production.
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/api } }
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: ci, POSTGRES_PASSWORD: ci, POSTGRES_DB: duka_test }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci -d duka_test" --health-interval 5s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://ci:ci@localhost:5432/duka_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: apps/api/package-lock.json }
+      - run: npm ci
+      - run: npm test
+
+  web:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/web } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: apps/web/package-lock.json }
+      - run: npm ci
+      - run: npm run build
+      - run: npm run typecheck
+      - name: Dependency audit
+        run: npm audit --omit=dev --audit-level=high
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: [api, web]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t duka-api ./apps/api
+      - run: docker build -t duka-web ./apps/web
+      - name: Start the full stack and check it answers
+        env:
+          JWT_SECRET: ci-only-secret-that-is-at-least-32-characters
+          POSTGRES_PASSWORD: ci-owner
+          DUKA_API_PASSWORD: ci-api
+        run: |
+          docker compose up -d --wait api
+          curl -fsS http://localhost:4000/health
+          curl -fsS -X POST http://localhost:4000/v1/auth/register \
+            -H 'content-type: application/json' \
+            -d '{"businessName":"CI Shop","name":"CI","email":"ci@example.com","password":"ci-password-123"}' > /dev/null
+      - if: always()
+        run: docker compose logs --no-color && docker compose down -v
