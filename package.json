@@ -2,7 +2,7 @@
   "name": "duka-os",
   "private": true,
   "devDependencies": {
-    "@biomejs/biome": "2.6.11"
+    "@biomejs/biome": "2.6.12"
   },
   "description": "Point of sale, stock control and M-Pesa payments for Kenyan shops",
   "scripts": {
